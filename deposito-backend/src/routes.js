@@ -2,31 +2,37 @@ const { Router } = require('express');
 const ProductController = require('./controllers/ProductController');
 const SaleController = require('./controllers/SaleController');
 const AuthController = require('./controllers/AuthController');
-const authMiddleware = require('./middlewares/auth'); // Importando o cadeado
+const StockEntryController = require('./controllers/StockEntryController');
+const authMiddleware = require('./middlewares/auth');
 
 const routes = Router();
 
-// 🟢 ROTAS PÚBLICAS (Qualquer um acessa)
+// Rotas públicas (/register só é aberto quando ainda não existe usuário cadastrado)
 routes.post('/register', AuthController.register);
 routes.post('/login', AuthController.login);
 
-// 🔒 APLICANDO O CADEADO (Tudo abaixo desta linha exige o Token)
+// Rotas protegidas por JWT
 routes.use(authMiddleware);
 
-// 🔴 ROTAS PRIVADAS (Estoque e Frente de Caixa)
+routes.get('/me', AuthController.me);
+
+// Estoque e Compras
 routes.get('/products', ProductController.index);
 routes.post('/products', ProductController.store);
 routes.put('/products/:id', ProductController.update);
 routes.delete('/products/:id', ProductController.delete);
 
-// Rotas de Vendas (Dashboard Financeiro)
-routes.get('/sales', SaleController.index);
+routes.get('/stock-entries', StockEntryController.index);
+routes.post('/stock-entries', StockEntryController.store);
 
-// Rotas de Frente de Caixa e Comandas
-routes.post('/sales', SaleController.store); // Criar venda ou comanda
-routes.get('/tabs', SaleController.getOpenTabs); // Listar abertas
-routes.post('/tabs/:id/add', SaleController.addItemsToTab); // Lançar mais produtos
-routes.put('/tabs/:id/close', SaleController.closeTab); // Pagar a comanda
+// Vendas e Dashboard Financeiro
+routes.get('/sales', SaleController.index);
+routes.post('/sales', SaleController.store);
+
+// Comandas
+routes.get('/tabs', SaleController.getOpenTabs);
+routes.post('/tabs/:id/add', SaleController.addItemsToTab);
+routes.put('/tabs/:id/close', SaleController.closeTab);
 routes.put('/tabs/:id/cancel', SaleController.cancelTab);
 
 module.exports = routes;
