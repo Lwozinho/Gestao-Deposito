@@ -49,7 +49,7 @@ export default function Estoque() {
   const [editId, setEditId] = useState(null);
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
-  const [category, setCategory] = useState('Cervejas');
+  const [category, setCategory] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [stockQuantity, setStockQuantity] = useState('');
@@ -153,7 +153,7 @@ export default function Estoque() {
     setEditId(null);
     setName('');
     setBarcode('');
-    setCategory('Cervejas');
+    setCategory('');
     setCostPrice('');
     setSellPrice('');
     setStockQuantity('0');
