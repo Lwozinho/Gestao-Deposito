@@ -1,18 +1,36 @@
 import axios from 'axios';
+import { shouldRedirectOnUnauthorized } from './utils/format';
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL || 'https://gestao-deposito.onrender.com';
 
 export const api = axios.create({
-  baseURL: 'https://gestao-deposito.onrender.com'
+  baseURL: API_BASE_URL,
 });
 
-// Intercepta todas as requisições antes de saírem para o Node.js
 api.interceptors.request.use((config) => {
-  // Busca o token salvo no navegador do usuário
   const token = localStorage.getItem('@Deposito:token');
-  
   if (token) {
-    // Se existir, coloca o crachá na requisição
     config.headers.Authorization = `Bearer ${token}`;
   }
-  
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const requestUrl = error?.config?.url || '';
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+
+    if (shouldRedirectOnUnauthorized(status, requestUrl, currentPath)) {
+      localStorage.removeItem('@Deposito:token');
+      localStorage.removeItem('@Deposito:user');
+      if (typeof window !== 'undefined') {
+        window.location.assign('/login');
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);

@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --jk-bg: #F8F7F4;
+  --jk-surface: #FFFFFF;
+  --jk-surface-subtle: #F1EFEA;
+  --jk-text: #111114;
+  --jk-text-muted: #52525B;
+  --jk-primary: #18181B;
+  --jk-on-primary: #F5B700;
+  --jk-accent: #047857;
+  --jk-accent-hover: #065F46;
+  --jk-on-accent: #FFFFFF;
+  --jk-gold: #B45309;
+  --jk-info: #0369A1;
+  --jk-info-bg: #E0F2FE;
+  --jk-warning: #B45309;
+  --jk-warning-bg: #FEF3C7;
+  --jk-danger: #DC2626;
+  --jk-danger-hover: #B91C1C;
+  --jk-danger-bg: #FEE2E2;
+  --jk-on-danger: #FFFFFF;
+  --jk-border: #E4E2DC;
+  --jk-ring: #B45309;
+}
+
+[data-theme="dark"] {
+  --jk-bg: #0A0A0C;
+  --jk-surface: #131317;
+  --jk-surface-subtle: #1C1C22;
+  --jk-text: #F8FAFC;
+  --jk-text-muted: #A1A1AA;
+  --jk-primary: #F5B700;
+  --jk-on-primary: #0A0A0C;
+  --jk-accent: #10B981;
+  --jk-accent-hover: #059669;
+  --jk-on-accent: #052E16;
+  --jk-gold: #F5B700;
+  --jk-info: #38BDF8;
+  --jk-info-bg: #0C4A6E;
+  --jk-warning: #F5B700;
+  --jk-warning-bg: #3B2B06;
+  --jk-danger: #DC2626;
+  --jk-danger-hover: #EF4444;
+  --jk-danger-bg: #3F0D0D;
+  --jk-on-danger: #FFFFFF;
+  --jk-border: #27272F;
+  --jk-ring: #F5B700;
+}
+
+@theme inline {
+  --color-bg: var(--jk-bg);
+  --color-surface: var(--jk-surface);
+  --color-surface-subtle: var(--jk-surface-subtle);
+  --color-foreground: var(--jk-text);
+  --color-muted-foreground: var(--jk-text-muted);
+  --color-primary: var(--jk-primary);
+  --color-on-primary: var(--jk-on-primary);
+  --color-accent: var(--jk-accent);
+  --color-accent-hover: var(--jk-accent-hover);
+  --color-on-accent: var(--jk-on-accent);
+  --color-brand-gold: var(--jk-gold);
+  --color-info: var(--jk-info);
+  --color-info-bg: var(--jk-info-bg);
+  --color-warning: var(--jk-warning);
+  --color-warning-bg: var(--jk-warning-bg);
+  --color-danger: var(--jk-danger);
+  --color-danger-hover: var(--jk-danger-hover);
+  --color-danger-bg: var(--jk-danger-bg);
+  --color-on-danger: var(--jk-on-danger);
+  --color-border: var(--jk-border);
+  --color-ring: var(--jk-ring);
+
+  --font-heading: "Rubik", system-ui, -apple-system, sans-serif;
+  --font-sans: "Nunito Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--jk-bg);
+    color: var(--jk-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--jk-bg);
+    color: var(--jk-text);
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--jk-ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Impressão térmica 58mm / 80mm */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .receipt-print-area,
+  .receipt-print-area * {
+    visibility: visible !important;
+  }
+
+  .receipt-print-area {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 80mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .receipt-print-area[data-paper="58mm"] {
+    max-width: 58mm !important;
+  }
+}
