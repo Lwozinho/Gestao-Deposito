@@ -7,46 +7,68 @@ const SIZE_CLASSES = {
   lg: 'max-w-2xl',
 };
 
+let openModalCount = 0;
+let savedBodyOverflow = '';
+
 export default function Modal({ isOpen, onClose, title, subtitle, size = 'md', children, footer }) {
   const titleId = useId();
   const dialogRef = useRef(null);
+  const bodyRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    if (!isOpen) return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
 
     previousFocusRef.current = document.activeElement;
     const frame = requestAnimationFrame(() => {
-      const focusable = dialogRef.current?.querySelector(
-        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      const editable = bodyRef.current?.querySelector(
+        'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])'
       );
-      if (focusable) {
-        focusable.focus();
-      } else {
-        dialogRef.current?.focus();
+      if (editable) {
+        editable.focus();
+        return;
       }
+      const focusableInBody = bodyRef.current?.querySelector(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusableInBody) {
+        focusableInBody.focus();
+        return;
+      }
+      dialogRef.current?.focus();
     });
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (openModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openModalCount += 1;
 
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = originalOverflow;
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -54,7 +76,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'md', c
     <div
       className="fixed inset-0 z-[1050] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
       <div
@@ -76,7 +98,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'md', c
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current?.()}
             aria-label="Fechar janela"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
           >
@@ -84,7 +106,9 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'md', c
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div ref={bodyRef} className="flex-1 overflow-y-auto px-5 py-4">
+          {children}
+        </div>
 
         {footer && (
           <div className="no-print flex items-center justify-end gap-2 border-t border-border bg-surface-subtle/60 px-5 py-3 rounded-b-xl">

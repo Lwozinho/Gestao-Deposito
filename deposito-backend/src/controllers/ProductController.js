@@ -1,14 +1,32 @@
 const db = require('../db');
 
+function isBlankOrBool(value) {
+  return (
+    value === null ||
+    value === undefined ||
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && value.trim() === '')
+  );
+}
+
 function parseNonNegativeNumber(value) {
+  if (isBlankOrBool(value)) return null;
   const num = Number(value);
   if (!Number.isFinite(num) || num < 0) return null;
   return num;
 }
 
 function parseNonNegativeInt(value) {
+  if (isBlankOrBool(value)) return null;
   const num = Number(value);
   if (!Number.isInteger(num) || num < 0) return null;
+  return num;
+}
+
+function parsePositiveIntId(value) {
+  if (isBlankOrBool(value)) return null;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) return null;
   return num;
 }
 
@@ -110,7 +128,10 @@ module.exports = {
   },
 
   async update(req, res) {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params?.id);
+    if (id === null) {
+      return res.status(400).json({ error: 'ID de produto inválido.' });
+    }
 
     try {
       const existingResult = await db.query('SELECT * FROM products WHERE id = $1', [id]);
@@ -200,7 +221,10 @@ module.exports = {
   },
 
   async delete(req, res) {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params?.id);
+    if (id === null) {
+      return res.status(400).json({ error: 'ID de produto inválido.' });
+    }
 
     try {
       const result = await db.query(

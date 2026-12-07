@@ -1,5 +1,32 @@
 const db = require('../db');
 
+function isBlankOrBool(value) {
+  return (
+    value === null ||
+    value === undefined ||
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && value.trim() === '')
+  );
+}
+
+function parsePositiveInt(value) {
+  if (isBlankOrBool(value)) return null;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) return null;
+  return num;
+}
+
+function parseNonNegativeNumber(value) {
+  if (isBlankOrBool(value)) return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+function isValidDateString(value) {
+  return typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Date.parse(value));
+}
+
 module.exports = {
   async index(req, res) {
     const { product_id, startDate, endDate } = req.query || {};
@@ -8,15 +35,25 @@ module.exports = {
       const conditions = [];
       const params = [];
 
-      if (product_id) {
-        params.push(Number(product_id));
+      if (product_id !== undefined && product_id !== '') {
+        const parsedProductId = parsePositiveInt(product_id);
+        if (parsedProductId === null) {
+          return res.status(400).json({ error: 'Parâmetro product_id inválido.' });
+        }
+        params.push(parsedProductId);
         conditions.push(`se.product_id = $${params.length}`);
       }
-      if (startDate) {
+      if (startDate !== undefined && startDate !== '') {
+        if (!isValidDateString(startDate)) {
+          return res.status(400).json({ error: 'Parâmetro startDate inválido.' });
+        }
         params.push(startDate);
         conditions.push(`se.created_at >= $${params.length}`);
       }
-      if (endDate) {
+      if (endDate !== undefined && endDate !== '') {
+        if (!isValidDateString(endDate)) {
+          return res.status(400).json({ error: 'Parâmetro endDate inválido.' });
+        }
         params.push(endDate);
         conditions.push(`se.created_at <= $${params.length}`);
       }
@@ -43,20 +80,20 @@ module.exports = {
   },
 
   async store(req, res) {
-    const product_id = Number(req.body?.product_id);
-    const quantity = Number(req.body?.quantity);
-    const unit_cost = Number(req.body?.unit_cost);
+    const product_id = parsePositiveInt(req.body?.product_id);
+    const quantity = parsePositiveInt(req.body?.quantity);
+    const unit_cost = parseNonNegativeNumber(req.body?.unit_cost);
     const supplier = typeof req.body?.supplier === 'string' ? req.body.supplier.trim() || null : null;
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() || null : null;
     const update_cost_price = req.body?.update_cost_price !== false;
 
-    if (!Number.isInteger(product_id) || product_id <= 0) {
+    if (product_id === null) {
       return res.status(400).json({ error: 'Selecione um produto válido.' });
     }
-    if (!Number.isInteger(quantity) || quantity <= 0) {
+    if (quantity === null) {
       return res.status(400).json({ error: 'A quantidade da entrada deve ser um número inteiro maior que zero.' });
     }
-    if (!Number.isFinite(unit_cost) || unit_cost < 0) {
+    if (unit_cost === null) {
       return res.status(400).json({ error: 'Informe um preço de custo válido.' });
     }
 

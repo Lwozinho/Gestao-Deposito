@@ -75,3 +75,11 @@ export function calculateCartTotal(cart) {
   );
   return Math.round(raw * 100) / 100;
 }
+
+export function getLatestProductStock(productOrCartItem, products) {
+  if (!productOrCartItem) return 0;
+  const fresh = Array.isArray(products)
+    ? products.find((p) => p.id === productOrCartItem.id)
+    : null;
+  return Number((fresh ?? productOrCartItem).stock_quantity) || 0;
+}

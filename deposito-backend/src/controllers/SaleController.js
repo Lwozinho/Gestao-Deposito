@@ -6,6 +6,23 @@ function roundMoney(value) {
   return Math.round(Number(value) * 100) / 100;
 }
 
+function parsePositiveIntId(value) {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && value.trim() === '')
+  ) {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+function isValidDateString(value) {
+  return typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Date.parse(value));
+}
+
 function normalizeItems(rawItems) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return { error: 'Informe ao menos um item.' };
@@ -13,13 +30,13 @@ function normalizeItems(rawItems) {
 
   const aggregated = new Map();
   for (const item of rawItems) {
-    const productId = Number(item?.product_id);
-    const quantity = Number(item?.quantity);
+    const productId = parsePositiveIntId(item?.product_id);
+    const quantity = parsePositiveIntId(item?.quantity);
 
-    if (!Number.isInteger(productId) || productId <= 0) {
+    if (productId === null) {
       return { error: 'Produto inválido na lista de itens.' };
     }
-    if (!Number.isInteger(quantity) || quantity <= 0) {
+    if (quantity === null) {
       return { error: 'A quantidade de cada item deve ser um número inteiro maior que zero.' };
     }
 
@@ -110,11 +127,17 @@ module.exports = {
       const conditions = ["s.status = 'fechada'"];
       const params = [];
 
-      if (startDate) {
+      if (startDate !== undefined && startDate !== '') {
+        if (!isValidDateString(startDate)) {
+          return res.status(400).json({ error: 'Parâmetro startDate inválido.' });
+        }
         params.push(startDate);
         conditions.push(`COALESCE(s.closed_at, s.created_at) >= $${params.length}`);
       }
-      if (endDate) {
+      if (endDate !== undefined && endDate !== '') {
+        if (!isValidDateString(endDate)) {
+          return res.status(400).json({ error: 'Parâmetro endDate inválido.' });
+        }
         params.push(endDate);
         conditions.push(`COALESCE(s.closed_at, s.created_at) <= $${params.length}`);
       }
@@ -276,7 +299,10 @@ module.exports = {
   },
 
   async addItemsToTab(req, res) {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params?.id);
+    if (id === null) {
+      return res.status(400).json({ error: 'ID de comanda inválido.' });
+    }
     const parsed = normalizeItems(req.body?.items_to_add);
     if (parsed.error) {
       return res.status(400).json({ error: parsed.error });
@@ -335,7 +361,10 @@ module.exports = {
   },
 
   async closeTab(req, res) {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params?.id);
+    if (id === null) {
+      return res.status(400).json({ error: 'ID de comanda inválido.' });
+    }
 
     const client = await db.getClient();
     try {
@@ -399,7 +428,10 @@ module.exports = {
   },
 
   async cancelTab(req, res) {
-    const { id } = req.params;
+    const id = parsePositiveIntId(req.params?.id);
+    if (id === null) {
+      return res.status(400).json({ error: 'ID de comanda inválido.' });
+    }
 
     const client = await db.getClient();
     try {

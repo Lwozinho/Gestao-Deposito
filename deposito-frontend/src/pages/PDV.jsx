@@ -28,6 +28,7 @@ import {
   clampCartQuantity,
   calculateChange,
   calculateCartTotal,
+  getLatestProductStock,
 } from '../utils/pos';
 
 const PAYMENT_ICONS = {
@@ -142,7 +143,7 @@ export default function PDV() {
 
   const alterarQuantidadeCarrinho = useCallback(
     (produto, deltaOrAbsolute, isAbsolute = false) => {
-      const maxStock = Number(produto.stock_quantity) || 0;
+      const maxStock = getLatestProductStock(produto, produtos);
       if (maxStock <= 0) {
         toast.warning(`Sem estoque disponível para "${produto.name}".`);
         return false;
@@ -165,10 +166,12 @@ export default function PDV() {
 
       if (existing) {
         setCarrinho((prev) =>
-          prev.map((item) => (item.id === produto.id ? { ...item, quantidade: clamped } : item))
+          prev.map((item) =>
+            item.id === produto.id ? { ...item, stock_quantity: maxStock, quantidade: clamped } : item
+          )
         );
       } else {
-        setCarrinho((prev) => [...prev, { ...produto, quantidade: clamped }]);
+        setCarrinho((prev) => [...prev, { ...produto, stock_quantity: maxStock, quantidade: clamped }]);
       }
 
       if (desiredQty > maxStock) {
@@ -176,7 +179,7 @@ export default function PDV() {
       }
       return true;
     },
-    [carrinho, toast]
+    [carrinho, produtos, toast]
   );
 
   const removerDoCarrinho = (idProduto) => {
@@ -543,7 +546,9 @@ export default function PDV() {
               </div>
             ) : (
               <ul className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
-                {carrinho.map((item) => (
+                {carrinho.map((item) => {
+                  const latestStock = getLatestProductStock(item, produtos);
+                  return (
                   <li
                     key={item.id}
                     className="rounded-lg border border-border bg-bg/60 p-2.5"
@@ -552,7 +557,7 @@ export default function PDV() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-foreground">{item.name}</p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatCurrency(item.sell_price)} un. · Estoque: {item.stock_quantity}
+                          {formatCurrency(item.sell_price)} un. · Estoque: {latestStock}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -583,7 +588,7 @@ export default function PDV() {
                         <input
                           type="number"
                           min="1"
-                          max={item.stock_quantity}
+                          max={latestStock}
                           value={item.quantidade}
                           aria-label={`Quantidade de ${item.name}`}
                           onChange={(e) => {
@@ -617,7 +622,8 @@ export default function PDV() {
                       </div>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
 
@@ -916,7 +922,11 @@ export default function PDV() {
             <>
               <button
                 type="button"
-                onClick={() => setCupomVenda(comandaDetalhe)}
+                onClick={() => {
+                  const target = comandaDetalhe;
+                  setComandaDetalhe(null);
+                  setCupomVenda(target);
+                }}
                 className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface-subtle"
               >
                 <Receipt className="h-4 w-4" aria-hidden="true" />
@@ -924,14 +934,22 @@ export default function PDV() {
               </button>
               <button
                 type="button"
-                onClick={() => setComandaParaCancelar(comandaDetalhe)}
+                onClick={() => {
+                  const target = comandaDetalhe;
+                  setComandaDetalhe(null);
+                  setComandaParaCancelar(target);
+                }}
                 className="rounded-lg border border-danger/30 bg-danger-bg px-3 py-2 text-xs font-semibold text-danger hover:bg-danger hover:text-on-danger"
               >
                 Cancelar Comanda
               </button>
               <button
                 type="button"
-                onClick={() => abrirModalPagamento(comandaDetalhe)}
+                onClick={() => {
+                  const target = comandaDetalhe;
+                  setComandaDetalhe(null);
+                  abrirModalPagamento(target);
+                }}
                 className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-on-accent hover:bg-accent-hover"
               >
                 Pagar Conta
