@@ -15,7 +15,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { api } from '../api';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../hooks/useToast';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import {
@@ -98,14 +98,29 @@ export default function Estoque() {
   }, [toast]);
 
   useEffect(() => {
-    carregarProdutos();
-  }, [carregarProdutos]);
+    let active = true;
+    api
+      .get('/products?includeInactive=true')
+      .then((response) => {
+        if (active) setProdutos(response.data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        toast.error('Erro ao carregar produtos do estoque.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [toast]);
 
-  useEffect(() => {
-    if (abaAtiva === 'entradas') {
-      carregarEntradas();
-    }
-  }, [abaAtiva, carregarEntradas]);
+  const abrirAbaEntradas = () => {
+    setAbaAtiva('entradas');
+    carregarEntradas();
+  };
 
   const stats = useMemo(() => computeInventoryStats(produtos), [produtos]);
 
@@ -412,7 +427,7 @@ export default function Estoque() {
         </button>
         <button
           type="button"
-          onClick={() => setAbaAtiva('entradas')}
+          onClick={abrirAbaEntradas}
           className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors ${
             abaAtiva === 'entradas'
               ? 'border-accent text-foreground'

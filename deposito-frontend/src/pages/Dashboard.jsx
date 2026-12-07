@@ -1,293 +1,537 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DollarSign,
+  TrendingUp,
+  Package,
+  Receipt,
+  Search,
+  Printer,
+  Eye,
+  BarChart3,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from 'recharts';
 import { api } from '../api';
+import { useToast } from '../hooks/useToast';
+import Modal from '../components/Modal';
+import ReceiptModal from '../components/ReceiptModal';
+import { formatCurrency, formatDateTime, PAYMENT_METHODS } from '../utils/format';
+import { getPeriodDateRange, computeDashboardMetrics } from '../utils/dashboard';
+
+const PERIODS = [
+  { id: 'hoje', label: 'Hoje' },
+  { id: 'semana', label: 'Semana' },
+  { id: 'mes', label: 'Mês' },
+  { id: 'tudo', label: 'Tudo' },
+];
+
+const PAYMENT_BAR_COLORS = {
+  Pix: '#047857',
+  Dinheiro: '#334155',
+  Débito: '#0369A1',
+  Crédito: '#B45309',
+};
 
 export default function Dashboard() {
-  const [vendas, setVendas] = useState([]);
-  
-  // Modais
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [vendaSelecionada, setVendaSelecionada] = useState(null);
-  
-  const [isModalFluxoOpen, setIsModalFluxoOpen] = useState(false);
-  const [periodoFluxo, setPeriodoFluxo] = useState('Diário');
+  const { toast } = useToast();
 
-  const [isModalDesempenhoOpen, setIsModalDesempenhoOpen] = useState(false);
-  const [periodoDesempenho, setPeriodoDesempenho] = useState('Diário');
+  const [periodo, setPeriodo] = useState('hoje');
+  const [vendas, setVendas] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [busca, setBusca] = useState('');
+  const [pagamentoFiltro, setPagamentoFiltro] = useState('Todas');
+
+  const [vendaDetalhe, setVendaDetalhe] = useState(null);
+  const [cupomVenda, setCupomVenda] = useState(null);
 
   useEffect(() => {
-    api.get('/sales')
-      .then(response => setVendas(response.data))
-      .catch(error => console.error("Erro ao buscar vendas:", error));
-  }, []);
-
-  const totalFaturamento = vendas.reduce((acc, venda) => acc + parseFloat(venda.total_amount), 0);
-
-  // --- LÓGICA DE FILTRO DE DATAS ---
-  const filtrarVendasPorPeriodo = (periodo) => {
-    const agora = new Date();
-    const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
-    const inicioSemana = new Date(inicioHoje);
-    inicioSemana.setDate(inicioSemana.getDate() - inicioSemana.getDay());
-    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
-
-    return vendas.filter(venda => {
-      const dataVenda = new Date(venda.created_at);
-      if (periodo === 'Diário') return dataVenda >= inicioHoje;
-      if (periodo === 'Semanal') return dataVenda >= inicioSemana;
-      if (periodo === 'Mensal') return dataVenda >= inicioMes;
-      return true;
-    });
-  };
-
-  // --- CÁLCULOS DO FLUXO DE CAIXA ---
-  const vendasFluxo = filtrarVendasPorPeriodo(periodoFluxo);
-  const totalFaturamentoFluxo = vendasFluxo.reduce((acc, venda) => acc + parseFloat(venda.total_amount), 0);
-  const totaisPorMetodo = vendasFluxo.reduce((acc, venda) => {
-    const metodo = venda.payment_method || 'Dinheiro';
-    acc[metodo] = (acc[metodo] || 0) + parseFloat(venda.total_amount);
-    return acc;
-  }, { 'Pix': 0, 'Dinheiro': 0, 'Débito': 0, 'Crédito': 0 });
-
-  // --- CÁLCULOS DE DESEMPENHO E LUCRO ---
-  const vendasDesempenho = filtrarVendasPorPeriodo(periodoDesempenho);
-  
-  let receitaTotal = 0;
-  let custoTotal = 0;
-  const contagemProdutos = {};
-
-  vendasDesempenho.forEach(venda => {
-    receitaTotal += parseFloat(venda.total_amount);
-    
-    if (venda.items) {
-      venda.items.forEach(item => {
-        // Soma do custo (quantidade * preço de custo)
-        custoTotal += (item.quantity * parseFloat(item.cost_price || 0));
-        
-        // Contagem para o ranking de mais vendidos
-        if (contagemProdutos[item.name]) {
-          contagemProdutos[item.name] += item.quantity;
-        } else {
-          contagemProdutos[item.name] = item.quantity;
-        }
+    let active = true;
+    const range = getPeriodDateRange(periodo);
+    api
+      .get('/sales', { params: range })
+      .then((response) => {
+        if (active) setVendas(response.data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        toast.error('Erro ao carregar dados financeiros.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-    }
-  });
+    return () => {
+      active = false;
+    };
+  }, [periodo, toast]);
 
-  const lucroBruto = receitaTotal - custoTotal;
-  const margemLucro = receitaTotal > 0 ? (lucroBruto / receitaTotal) * 100 : 0;
-
-  // Transforma o objeto de contagem em um array ordenado (Ranking)
-  const rankingProdutos = Object.entries(contagemProdutos)
-    .map(([nome, quantidade]) => ({ nome, quantidade }))
-    .sort((a, b) => b.quantidade - a.quantidade);
-
-  // --- FUNÇÕES DE MODAL (DETALHES) ---
-  const abrirModal = (venda) => {
-    setVendaSelecionada(venda);
-    setIsModalOpen(true);
+  const handleSelectPeriodo = (nextPeriod) => {
+    if (nextPeriod === periodo) return;
+    setLoading(true);
+    setPeriodo(nextPeriod);
   };
 
-  const fecharModal = () => {
-    setIsModalOpen(false);
-    setVendaSelecionada(null);
-  };
+  const metrics = useMemo(() => computeDashboardMetrics(vendas), [vendas]);
+
+  const vendasFiltradas = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return vendas.filter((v) => {
+      if (pagamentoFiltro !== 'Todas' && (v.payment_method || 'Dinheiro') !== pagamentoFiltro) {
+        return false;
+      }
+      if (!q) return true;
+      const idStr = `#${v.id}`;
+      const customer = String(v.customer_name || 'venda direta').toLowerCase();
+      return idStr.includes(q) || String(v.id).includes(q) || customer.includes(q);
+    });
+  }, [vendas, busca, pagamentoFiltro]);
 
   return (
-    <div style={{ padding: '20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
-        <h2>Controle Financeiro</h2>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button 
-            onClick={() => setIsModalFluxoOpen(true)}
-            style={{ padding: '12px 20px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
-          >
-            📊 FLUXO DE CAIXA
-          </button>
-          <button 
-            onClick={() => setIsModalDesempenhoOpen(true)}
-            style={{ padding: '12px 20px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
-          >
-            📈 DESEMPENHO E LUCRO
-          </button>
+    <div className="space-y-5">
+      {/* Cabeçalho + Seletor Global de Período */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Painel Financeiro</h1>
+          <p className="text-sm text-muted-foreground">
+            Faturamento, margem de lucro, formas de pagamento e histórico de vendas fechadas
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Período de análise"
+          className="inline-flex rounded-lg border border-border bg-surface p-1"
+        >
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={periodo === p.id}
+              onClick={() => handleSelectPeriodo(p.id)}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                periodo === p.id
+                  ? 'bg-primary text-on-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
-      
-      {/* Resumo Geral da Tela */}
-      <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #dee2e6' }}>
-        <h3 style={{ margin: 0, color: '#495057' }}>Faturamento Histórico (Bruto)</h3>
-        <h1 style={{ margin: '10px 0 0 0', color: '#333' }}>R$ {totalFaturamento.toFixed(2)}</h1>
-      </div>
-      
-      <h3>Histórico de Transações (Apenas Vendas Fechadas)</h3>
-      <table border="1" cellPadding="10" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', marginTop: '10px' }}>
-        <thead>
-          <tr style={{ background: '#f4f4f4' }}>
-            <th>ID da Venda</th>
-            <th>Data e Hora</th>
-            <th>Forma de Pgto.</th>
-            <th>Valor da Venda</th>
-            <th>Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {vendas.length === 0 ? (
-            <tr><td colSpan="5" style={{ textAlign: 'center' }}>Nenhuma venda registrada.</td></tr>
-          ) : (
-            vendas.map(venda => (
-              <tr key={venda.id}>
-                <td>#{venda.id}</td>
-                <td>{new Date(venda.created_at).toLocaleString('pt-BR')}</td>
-                <td>
-                  <span style={{ background: '#e9ecef', padding: '3px 8px', borderRadius: '4px', fontSize: '14px', fontWeight: 'bold' }}>
-                    {venda.payment_method || 'Dinheiro'}
-                  </span>
-                </td>
-                <td>R$ {parseFloat(venda.total_amount).toFixed(2)}</td>
-                <td>
-                  <button 
-                    onClick={() => abrirModal(venda)}
-                    style={{ background: '#17a2b8', color: 'white', border: 'none', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer' }}
-                  >
-                    Ver Detalhes
-                  </button>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
 
-      {/* ========================================== */}
-      {/* MODAL 1: FLUXO DE CAIXA */}
-      {/* ========================================== */}
-      {isModalFluxoOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0, 0, 0, 0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', padding: '30px', borderRadius: '8px', width: '100%', maxWidth: '600px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h2 style={{ margin: 0 }}>Fluxo de Caixa</h2>
-              <button onClick={() => setIsModalFluxoOpen(false)} style={{ background: 'transparent', border: 'none', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: '2px solid #eee', paddingBottom: '10px' }}>
-              {['Diário', 'Semanal', 'Mensal'].map(periodo => (
-                <button 
-                  key={periodo} onClick={() => setPeriodoFluxo(periodo)}
-                  style={{ flex: 1, padding: '10px', fontWeight: 'bold', cursor: 'pointer', borderRadius: '4px', border: 'none', background: periodoFluxo === periodo ? '#007bff' : '#e9ecef', color: periodoFluxo === periodo ? 'white' : '#333' }}
-                >
-                  {periodo}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ background: '#d4edda', padding: '20px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center', color: '#155724' }}>
-              <p style={{ margin: '0 0 5px 0', fontSize: '16px' }}>Total Recebido ({periodoFluxo})</p>
-              <h1 style={{ margin: 0 }}>R$ {totalFaturamentoFluxo.toFixed(2)}</h1>
-            </div>
-
-            <h4 style={{ borderBottom: '1px solid #eee', paddingBottom: '5px' }}>Entradas por Método de Pagamento</h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '15px' }}>
-              {Object.entries(totaisPorMetodo).map(([metodo, valor]) => (
-                <div key={metodo} style={{ flex: '1 1 45%', background: '#f8f9fa', padding: '15px', borderRadius: '4px', border: '1px solid #dee2e6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#495057' }}>{metodo}</strong>
-                  <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#007bff' }}>R$ {valor.toFixed(2)}</span>
-                </div>
-              ))}
+      {/* Faixa de 4 KPIs */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-muted-foreground">Faturamento Bruto</p>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <DollarSign className="h-4 w-4" aria-hidden="true" />
             </div>
           </div>
+          <p className="mt-2 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {loading ? '—' : formatCurrency(metrics.revenue)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            {metrics.salesCount} {metrics.salesCount === 1 ? 'venda fechada' : 'vendas fechadas'}
+          </p>
         </div>
-      )}
 
-      {/* ========================================== */}
-      {/* MODAL 2: DESEMPENHO E LUCRO (NOVO) */}
-      {/* ========================================== */}
-      {isModalDesempenhoOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0, 0, 0, 0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#fff', padding: '30px', borderRadius: '8px', width: '100%', maxWidth: '700px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h2 style={{ margin: 0 }}>Desempenho Estratégico</h2>
-              <button onClick={() => setIsModalDesempenhoOpen(false)} style={{ background: 'transparent', border: 'none', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-muted-foreground">Custo dos Produtos</p>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning-bg text-warning">
+              <Package className="h-4 w-4" aria-hidden="true" />
             </div>
+          </div>
+          <p className="mt-2 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {loading ? '—' : formatCurrency(metrics.cost)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Baseado no custo histórico de venda</p>
+        </div>
 
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: '2px solid #eee', paddingBottom: '10px' }}>
-              {['Diário', 'Semanal', 'Mensal'].map(periodo => (
-                <button 
-                  key={periodo} onClick={() => setPeriodoDesempenho(periodo)}
-                  style={{ flex: 1, padding: '10px', fontWeight: 'bold', cursor: 'pointer', borderRadius: '4px', border: 'none', background: periodoDesempenho === periodo ? '#28a745' : '#e9ecef', color: periodoDesempenho === periodo ? 'white' : '#333' }}
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-muted-foreground">Lucro Bruto</p>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="mt-2 font-heading text-2xl font-bold text-accent tabular-nums">
+            {loading ? '—' : formatCurrency(metrics.profit)}
+          </p>
+          <p className="mt-0.5 text-xs font-bold tabular-nums text-muted-foreground">
+            Margem média:{' '}
+            <span className={metrics.marginPercent >= 30 ? 'text-accent' : 'text-warning'}>
+              {metrics.marginPercent.toFixed(1)}%
+            </span>
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-muted-foreground">Ticket Médio</p>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-subtle text-primary">
+              <Receipt className="h-4 w-4" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="mt-2 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {loading ? '—' : formatCurrency(metrics.ticketAvg)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Média por atendimento concluído</p>
+        </div>
+      </div>
+
+      {/* Gráficos Recharts */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* Gráfico 1: Formas de Pagamento */}
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground">
+                Entradas por Forma de Pagamento
+              </h2>
+              <p className="text-xs text-muted-foreground">Distribuição do faturamento no período</p>
+            </div>
+            <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          </div>
+
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={metrics.byPayment} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                <XAxis
+                  dataKey="method"
+                  tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => `R$ ${v}`}
+                />
+                <Tooltip
+                  formatter={(value) => [formatCurrency(value), 'Total']}
+                  contentStyle={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-border)',
+                    borderRadius: '8px',
+                    color: 'var(--color-text)',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+                  {metrics.byPayment.map((entry) => (
+                    <Cell
+                      key={entry.method}
+                      fill={PAYMENT_BAR_COLORS[entry.method] || '#334155'}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Legenda acessível com valores exatos */}
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 sm:grid-cols-4">
+            {metrics.byPayment.map((item) => (
+              <div key={item.method} className="rounded-lg bg-surface-subtle px-2.5 py-2">
+                <p className="text-[11px] font-semibold text-muted-foreground">{item.method}</p>
+                <p className="font-heading text-sm font-bold text-foreground tabular-nums">
+                  {formatCurrency(item.total)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Gráfico 2: Top 8 Produtos Mais Vendidos */}
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-heading text-base font-bold text-foreground">
+                Top Produtos Mais Vendidos
+              </h2>
+              <p className="text-xs text-muted-foreground">Ranking por unidades vendidas no período</p>
+            </div>
+            <TrendingUp className="h-4 w-4 text-accent" aria-hidden="true" />
+          </div>
+
+          {metrics.topProducts.length === 0 ? (
+            <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+              Nenhum produto vendido neste período.
+            </div>
+          ) : (
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={metrics.topProducts}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
                 >
-                  {periodo}
-                </button>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={130}
+                    tick={{ fill: 'var(--color-text)', fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`${value} un.`, 'Vendidos']}
+                    contentStyle={{
+                      backgroundColor: 'var(--color-surface)',
+                      borderColor: 'var(--color-border)',
+                      borderRadius: '8px',
+                      color: 'var(--color-text)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="quantity" fill="#047857" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Histórico de Vendas Fechadas */}
+      <section className="rounded-xl border border-border bg-surface">
+        <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="font-heading text-base font-bold text-foreground">
+              Histórico de Vendas Fechadas
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Exibindo {vendasFiltradas.length} de {vendas.length} vendas no período selecionado
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar #ID ou cliente..."
+                aria-label="Buscar venda por ID ou cliente"
+                className="w-52 rounded-lg border border-border bg-bg py-2 pl-9 pr-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <select
+              value={pagamentoFiltro}
+              onChange={(e) => setPagamentoFiltro(e.target.value)}
+              aria-label="Filtrar por forma de pagamento"
+              className="rounded-lg border border-border bg-bg px-3 py-2 text-sm font-medium text-foreground focus:border-primary focus:outline-none"
+            >
+              <option value="Todas">Todos pagamentos</option>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
               ))}
+            </select>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-surface-subtle" />
+            ))}
+          </div>
+        ) : vendasFiltradas.length === 0 ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            Nenhuma venda registrada para este período ou filtro.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-surface-subtle/70 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-3">ID</th>
+                  <th className="px-4 py-3">Data e Hora</th>
+                  <th className="px-4 py-3">Origem</th>
+                  <th className="px-4 py-3">Pagamento</th>
+                  <th className="px-4 py-3 text-right">Total</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {vendasFiltradas.map((venda) => (
+                  <tr key={venda.id} className="hover:bg-surface-subtle/40">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-foreground">
+                      #{venda.id}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                      {formatDateTime(venda.effective_date || venda.closed_at || venda.created_at)}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-foreground">
+                      {venda.customer_name ? `Comanda: ${venda.customer_name}` : 'Venda Direta'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-md bg-surface-subtle px-2.5 py-1 text-xs font-bold text-foreground">
+                        {venda.payment_method || 'Dinheiro'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-heading font-bold text-foreground tabular-nums">
+                      {formatCurrency(venda.total_amount)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setVendaDetalhe(venda)}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-subtle"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Detalhes</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCupomVenda(venda)}
+                          aria-label={`Reimprimir cupom da venda #${venda.id}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-foreground hover:bg-surface-subtle"
+                        >
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* MODAL DETALHES DA VENDA */}
+      <Modal
+        isOpen={Boolean(vendaDetalhe)}
+        onClose={() => setVendaDetalhe(null)}
+        title={vendaDetalhe ? `Venda #${vendaDetalhe.id}` : ''}
+        subtitle={
+          vendaDetalhe
+            ? formatDateTime(
+                vendaDetalhe.effective_date || vendaDetalhe.closed_at || vendaDetalhe.created_at
+              )
+            : ''
+        }
+        footer={
+          vendaDetalhe && (
+            <>
+              <button
+                type="button"
+                onClick={() => setVendaDetalhe(null)}
+                className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-subtle"
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = vendaDetalhe;
+                  setVendaDetalhe(null);
+                  setCupomVenda(target);
+                }}
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-on-accent hover:bg-accent-hover"
+              >
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                <span>Imprimir Cupom</span>
+              </button>
+            </>
+          )
+        }
+      >
+        {vendaDetalhe && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-surface-subtle p-3.5 text-sm">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">Pagamento</p>
+                <p className="font-bold text-foreground">
+                  {vendaDetalhe.payment_method || 'Dinheiro'}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs font-semibold text-muted-foreground">Total Pago</p>
+                <p className="font-heading text-lg font-bold text-accent tabular-nums">
+                  {formatCurrency(vendaDetalhe.total_amount)}
+                </p>
+              </div>
+              {vendaDetalhe.customer_name && (
+                <div className="col-span-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold text-muted-foreground">Comanda / Cliente</p>
+                  <p className="font-bold text-foreground">{vendaDetalhe.customer_name}</p>
+                </div>
+              )}
+              {vendaDetalhe.payment_method === 'Dinheiro' && vendaDetalhe.amount_received != null && (
+                <div className="col-span-2 flex items-center justify-between border-t border-border pt-2 text-xs tabular-nums">
+                  <span>
+                    Recebido: <strong>{formatCurrency(vendaDetalhe.amount_received)}</strong>
+                  </span>
+                  <span>
+                    Troco: <strong>{formatCurrency(vendaDetalhe.change_amount || 0)}</strong>
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Painel de Lucro */}
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
-              <div style={{ flex: 1, background: '#f8f9fa', padding: '15px', borderRadius: '8px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                <small style={{ color: '#6c757d', fontWeight: 'bold' }}>Receita Bruta</small>
-                <h3 style={{ margin: '5px 0 0 0' }}>R$ {receitaTotal.toFixed(2)}</h3>
-              </div>
-              <div style={{ flex: 1, background: '#fff3cd', padding: '15px', borderRadius: '8px', border: '1px solid #ffeeba', textAlign: 'center' }}>
-                <small style={{ color: '#856404', fontWeight: 'bold' }}>Custo dos Produtos</small>
-                <h3 style={{ margin: '5px 0 0 0', color: '#856404' }}>- R$ {custoTotal.toFixed(2)}</h3>
-              </div>
-              <div style={{ flex: 1, background: '#d4edda', padding: '15px', borderRadius: '8px', border: '1px solid #c3e6cb', textAlign: 'center' }}>
-                <small style={{ color: '#155724', fontWeight: 'bold' }}>Lucro Bruto</small>
-                <h3 style={{ margin: '5px 0 0 0', color: '#155724' }}>R$ {lucroBruto.toFixed(2)}</h3>
-              </div>
-            </div>
-
-            <div style={{ background: '#e2e3e5', padding: '10px', borderRadius: '4px', textAlign: 'center', marginBottom: '30px' }}>
-              <strong>Margem de Lucro Média: </strong> 
-              <span style={{ fontSize: '18px', color: margemLucro >= 30 ? '#28a745' : '#dc3545', fontWeight: 'bold' }}>
-                {margemLucro.toFixed(2)}%
-              </span>
-            </div>
-
-            {/* Curva ABC / Mais Vendidos */}
-            <h4 style={{ borderBottom: '1px solid #eee', paddingBottom: '5px' }}>Top Produtos Mais Vendidos ({periodoDesempenho})</h4>
-            <ul style={{ listStyle: 'none', padding: 0, maxHeight: '200px', overflowY: 'auto' }}>
-              {rankingProdutos.length === 0 ? (
-                <p style={{ color: '#666' }}>Nenhum produto vendido neste período.</p>
-              ) : (
-                rankingProdutos.map((prod, index) => (
-                  <li key={index} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid #f4f4f4', background: index % 2 === 0 ? '#fff' : '#f9f9f9' }}>
-                    <span><strong>{index + 1}º</strong> {prod.nome}</span>
-                    <span style={{ background: '#007bff', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold' }}>
-                      {prod.quantidade} un.
+            <div>
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Itens da Venda
+              </h3>
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {vendaDetalhe.items?.map((item, idx) => (
+                  <li
+                    key={`${item.product_id || item.name}-${idx}`}
+                    className="flex items-center justify-between px-3.5 py-2.5 text-sm"
+                  >
+                    <span>
+                      <strong className="tabular-nums">{item.quantity}x</strong> {item.name}
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {formatCurrency(Number(item.unit_price) * item.quantity)}
                     </span>
                   </li>
-                ))
-              )}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================== */}
-      {/* MODAL 3: DETALHES DA VENDA */}
-      {/* ========================================== */}
-      {isModalOpen && vendaSelecionada && (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0, 0, 0, 0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1050 }}>
-          <div style={{ background: '#fff', padding: '30px', borderRadius: '8px', width: '100%', maxWidth: '500px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0 }}>Venda #{vendaSelecionada.id}</h3>
-              <button onClick={fecharModal} style={{ background: 'transparent', border: 'none', fontSize: '18px', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
+                ))}
+              </ul>
             </div>
-            
-            <p><strong>Pagamento:</strong> {vendaSelecionada.payment_method || 'Dinheiro'}</p>
-            <p><strong>Total Pago:</strong> R$ {parseFloat(vendaSelecionada.total_amount).toFixed(2)}</p>
-            
-            <h4 style={{ marginTop: '20px', borderBottom: '1px solid #eee', paddingBottom: '10px' }}>Itens</h4>
-            <ul style={{ listStyle: 'none', padding: 0, maxHeight: '250px', overflowY: 'auto' }}>
-              {vendaSelecionada.items && vendaSelecionada.items.map((item, index) => (
-                <li key={index} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f4f4f4' }}>
-                  <span><strong>{item.quantity}x</strong> {item.name}</span>
-                  <span>R$ {(parseFloat(item.unit_price) * item.quantity).toFixed(2)}</span>
-                </li>
-              ))}
-            </ul>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      {/* CUPOM TÉRMICO REIMPRESSÃO */}
+      <ReceiptModal
+        isOpen={Boolean(cupomVenda)}
+        onClose={() => setCupomVenda(null)}
+        sale={cupomVenda}
+        title="Reimpressão de Cupom"
+      />
     </div>
   );
 }

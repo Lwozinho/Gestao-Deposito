@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
-
-const ToastContext = createContext(null);
+import { ToastContext } from '../hooks/useToast';
 
 let toastSeq = 0;
 
@@ -95,12 +94,4 @@ export function ToastProvider({ children }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  const ctx = useContext(ToastContext);
-  if (!ctx) {
-    throw new Error('useToast deve ser usado dentro de ToastProvider');
-  }
-  return ctx;
 }

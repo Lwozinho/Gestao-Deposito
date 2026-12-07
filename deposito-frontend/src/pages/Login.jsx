@@ -18,10 +18,7 @@ export default function Login() {
   const existingToken = localStorage.getItem('@Deposito:token');
 
   useEffect(() => {
-    if (!isSubmitting) {
-      setSlowWarning(false);
-      return;
-    }
+    if (!isSubmitting) return undefined;
     const timer = setTimeout(() => setSlowWarning(true), 4000);
     return () => clearTimeout(timer);
   }, [isSubmitting]);
@@ -33,6 +30,7 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSlowWarning(false);
     setIsSubmitting(true);
 
     try {
@@ -54,6 +52,7 @@ export default function Login() {
       setPassword('');
     } finally {
       setIsSubmitting(false);
+      setSlowWarning(false);
     }
   };
 

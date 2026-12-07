@@ -18,7 +18,7 @@ import {
   PackageX,
 } from 'lucide-react';
 import { api } from '../api';
-import { useToast } from '../components/ToastProvider';
+import { useToast } from '../hooks/useToast';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ReceiptModal from '../components/ReceiptModal';
@@ -83,8 +83,25 @@ export default function PDV() {
   }, [toast]);
 
   useEffect(() => {
-    carregarDados();
-  }, [carregarDados]);
+    let active = true;
+    Promise.all([api.get('/products'), api.get('/tabs')])
+      .then(([prodRes, tabsRes]) => {
+        if (!active) return;
+        setProdutos(prodRes.data);
+        setComandas(tabsRes.data);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        toast.error('Erro ao carregar catálogo e comandas.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [toast]);
 
   const categorias = useMemo(() => {
     const set = new Set(produtos.map((p) => p.category || 'Geral'));
