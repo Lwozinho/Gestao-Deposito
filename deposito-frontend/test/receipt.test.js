@@ -19,6 +19,8 @@ test('buildReceiptData builds Joker non-fiscal receipt with subtotals and cash c
   });
 
   assert.equal(receipt.storeName, 'Joker');
+  assert.equal(receipt.storeSubtitle, 'Bebidas & Whyskeria');
+  assert.equal(receipt.storeSlogan, 'A cartada da sua resenha');
   assert.equal(receipt.saleId, 42);
   assert.equal(receipt.customerName, 'Mesa 5');
   assert.equal(receipt.items.length, 1);

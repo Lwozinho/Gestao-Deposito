@@ -6,7 +6,6 @@ import {
   Sun,
   Moon,
   LogOut,
-  Beer,
   User,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
@@ -33,15 +32,17 @@ export default function AppLayout() {
     <div className="min-h-screen bg-bg text-foreground flex flex-col lg:flex-row">
       {/* Sidebar Desktop (>= 1024px) */}
       <aside className="no-print hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface lg:sticky lg:top-0 lg:h-screen">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
-            <Beer className="h-5 w-5" aria-hidden="true" />
-          </div>
+        <div className="flex items-center gap-3 border-b border-border px-4 py-4">
+          <img
+            src="/joker-logo.png"
+            alt={`Logo ${STORE_NAME}`}
+            className="h-12 w-12 shrink-0 rounded-xl border border-brand-gold/40 bg-[#0A0A0C] object-cover"
+          />
           <div className="min-w-0">
             <p className="font-heading text-lg font-bold leading-tight text-foreground truncate">
               {STORE_NAME}
             </p>
-            <p className="text-xs font-medium text-muted-foreground truncate">{STORE_SUBTITLE}</p>
+            <p className="text-xs font-semibold text-brand-gold truncate">{STORE_SUBTITLE}</p>
           </div>
         </div>
 
@@ -114,16 +115,18 @@ export default function AppLayout() {
       </aside>
 
       {/* Topbar Mobile / Tablet (< 1024px) */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
+      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-2.5 lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
-            <Beer className="h-4 w-4" aria-hidden="true" />
-          </div>
+          <img
+            src="/joker-logo.png"
+            alt={`Logo ${STORE_NAME}`}
+            className="h-9 w-9 shrink-0 rounded-lg border border-brand-gold/40 bg-[#0A0A0C] object-cover"
+          />
           <div>
             <p className="font-heading text-base font-bold leading-none text-foreground">
               {STORE_NAME}
             </p>
-            <p className="text-[11px] text-muted-foreground">{user?.name || STORE_SUBTITLE}</p>
+            <p className="text-[11px] font-medium text-brand-gold">{STORE_SUBTITLE}</p>
           </div>
         </div>
 

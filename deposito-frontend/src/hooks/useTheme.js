@@ -9,7 +9,7 @@ function getInitialTheme() {
   } catch {
     // ignore storage errors
   }
-  return 'light';
+  return 'dark';
 }
 
 export function useTheme() {

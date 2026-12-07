@@ -34,10 +34,10 @@ const PERIODS = [
 ];
 
 const PAYMENT_BAR_COLORS = {
-  Pix: '#047857',
-  Dinheiro: '#334155',
-  Débito: '#0369A1',
-  Crédito: '#B45309',
+  Pix: '#10B981',
+  Dinheiro: '#F5B700',
+  Débito: '#38BDF8',
+  Crédito: '#DC2626',
 };
 
 export default function Dashboard() {
@@ -209,15 +209,15 @@ export default function Dashboard() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.byPayment} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--jk-border)" vertical={false} />
                 <XAxis
                   dataKey="method"
-                  tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }}
+                  tick={{ fill: 'var(--jk-text-muted)', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }}
+                  tick={{ fill: 'var(--jk-text-muted)', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `R$ ${v}`}
@@ -225,10 +225,10 @@ export default function Dashboard() {
                 <Tooltip
                   formatter={(value) => [formatCurrency(value), 'Total']}
                   contentStyle={{
-                    backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-border)',
+                    backgroundColor: 'var(--jk-surface)',
+                    borderColor: 'var(--jk-border)',
                     borderRadius: '8px',
-                    color: 'var(--color-text)',
+                    color: 'var(--jk-text)',
                     fontSize: '12px',
                   }}
                 />
@@ -236,7 +236,7 @@ export default function Dashboard() {
                   {metrics.byPayment.map((entry) => (
                     <Cell
                       key={entry.method}
-                      fill={PAYMENT_BAR_COLORS[entry.method] || '#334155'}
+                      fill={PAYMENT_BAR_COLORS[entry.method] || '#F5B700'}
                     />
                   ))}
                 </Bar>
@@ -281,11 +281,11 @@ export default function Dashboard() {
                   layout="vertical"
                   margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--jk-border)" horizontal={false} />
                   <XAxis
                     type="number"
                     allowDecimals={false}
-                    tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }}
+                    tick={{ fill: 'var(--jk-text-muted)', fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -293,21 +293,21 @@ export default function Dashboard() {
                     type="category"
                     dataKey="name"
                     width={130}
-                    tick={{ fill: 'var(--color-text)', fontSize: 12 }}
+                    tick={{ fill: 'var(--jk-text)', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     formatter={(value) => [`${value} un.`, 'Vendidos']}
                     contentStyle={{
-                      backgroundColor: 'var(--color-surface)',
-                      borderColor: 'var(--color-border)',
+                      backgroundColor: 'var(--jk-surface)',
+                      borderColor: 'var(--jk-border)',
                       borderRadius: '8px',
-                      color: 'var(--color-text)',
+                      color: 'var(--jk-text)',
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="quantity" fill="#047857" radius={[0, 6, 6, 0]} />
+                  <Bar dataKey="quantity" fill="#F5B700" radius={[0, 6, 6, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

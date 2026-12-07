@@ -4,16 +4,18 @@ const envStoreName =
     : '';
 
 export const STORE_NAME = envStoreName || 'Joker';
-export const STORE_SUBTITLE = 'Depósito de Bebidas';
+export const STORE_SUBTITLE = 'Bebidas & Whyskeria';
+export const STORE_SLOGAN = 'A cartada da sua resenha';
 
 export const PAYMENT_METHODS = ['Pix', 'Dinheiro', 'Débito', 'Crédito'];
 
 export const DEFAULT_CATEGORIES = [
   'Cervejas',
+  'Whiskys & Destilados',
+  'Combos & Gelo',
   'Refrigerantes',
-  'Destilados',
-  'Águas & Gelo',
   'Energéticos',
+  'Churrasco & Carvão',
   'Vinhos',
   'Conveniência',
   'Geral',

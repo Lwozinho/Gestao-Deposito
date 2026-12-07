@@ -1,4 +1,4 @@
-import { STORE_NAME, STORE_SUBTITLE } from './format.js';
+import { STORE_NAME, STORE_SUBTITLE, STORE_SLOGAN } from './format.js';
 
 export function buildReceiptData(sale, overrides = {}) {
   if (!sale) return null;
@@ -37,6 +37,7 @@ export function buildReceiptData(sale, overrides = {}) {
   return {
     storeName: overrides.storeName || STORE_NAME,
     storeSubtitle: overrides.storeSubtitle || STORE_SUBTITLE,
+    storeSlogan: overrides.storeSlogan || STORE_SLOGAN,
     saleId: sale.id,
     status: sale.status || 'fechada',
     customerName: sale.customer_name || null,

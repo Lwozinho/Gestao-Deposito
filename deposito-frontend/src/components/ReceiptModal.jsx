@@ -67,8 +67,11 @@ export default function ReceiptModal({ isOpen, onClose, sale, title = 'Cupom Nã
         >
           <div className="border-b border-dashed border-slate-400 pb-2 text-center">
             <p className="text-sm font-bold uppercase tracking-wide">{receipt.storeName}</p>
-            <p className="text-[11px] text-slate-600">{receipt.storeSubtitle}</p>
-            <p className="mt-1 text-[11px] text-slate-600">
+            <p className="text-[11px] font-semibold uppercase text-slate-700">{receipt.storeSubtitle}</p>
+            {receipt.storeSlogan && (
+              <p className="text-[10px] italic text-slate-600">{receipt.storeSlogan}</p>
+            )}
+            <p className="mt-1 text-[11px] font-semibold text-slate-700">
               {receipt.status === 'aberta' ? 'EXTRATO PARCIAL DE COMANDA' : 'COMPROVANTE DE VENDA'}
             </p>
           </div>

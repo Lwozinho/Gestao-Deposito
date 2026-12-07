@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Beer, Eye, EyeOff, Loader2, Moon, Sun, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Moon, Sun, AlertCircle } from 'lucide-react';
 import { api } from '../api';
 import { useTheme } from '../hooks/useTheme';
-import { STORE_NAME, STORE_SUBTITLE } from '../utils/format';
+import { STORE_NAME, STORE_SUBTITLE, STORE_SLOGAN } from '../utils/format';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -72,13 +72,17 @@ export default function Login() {
       </button>
 
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-on-primary">
-            <Beer className="h-7 w-7" aria-hidden="true" />
-          </div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">{STORE_NAME}</h1>
-          <p className="mt-1 text-sm font-medium text-muted-foreground">
-            {STORE_SUBTITLE} · Sistema de Balcão
+        <div className="mb-7 flex flex-col items-center text-center">
+          <img
+            src="/joker-logo.png"
+            alt={`Logo ${STORE_NAME} ${STORE_SUBTITLE}`}
+            className="mb-4 h-28 w-28 rounded-2xl border-2 border-brand-gold/50 bg-[#0A0A0C] object-cover shadow-md"
+          />
+          <h1 className="font-heading text-2xl font-bold text-foreground">
+            {STORE_NAME} · {STORE_SUBTITLE}
+          </h1>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-brand-gold">
+            {STORE_SLOGAN}
           </p>
         </div>
 
