@@ -263,9 +263,11 @@ module.exports = {
         changeAmount = paymentCheck.changeAmount;
       }
 
+      // Evita reutilizar $3 em CASE WHEN (no PostgreSQL gera erro 42P08 entre varchar e text)
+      const closedAtExpression = finalStatus === 'fechada' ? 'CURRENT_TIMESTAMP' : 'NULL';
       const saleResult = await client.query(
         `INSERT INTO sales (total_amount, payment_method, status, customer_name, amount_received, change_amount, closed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $3 = 'fechada' THEN CURRENT_TIMESTAMP ELSE NULL END)
+         VALUES ($1, $2, $3, $4, $5, $6, ${closedAtExpression})
          RETURNING *`,
         [priced.totalAmount, finalPayment, finalStatus, customerName, amountReceived, changeAmount]
       );

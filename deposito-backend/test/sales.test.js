@@ -274,3 +274,93 @@ test('SaleController.index uses a single aggregated SQL query without N+1 and su
     db.query = origQuery;
   }
 });
+
+test('SaleController.store does not reuse SQL parameter placeholders (avoids PG 42P08 type deduction error) and sets closed_at per status', async () => {
+  const origGetClient = db.getClient;
+  const insertQueries = [];
+
+  db.getClient = async () => ({
+    query: async (sql, params) => {
+      if (/SELECT .* FROM products WHERE id = \$1 FOR UPDATE/i.test(sql)) {
+        return {
+          rows: [
+            {
+              id: 1,
+              name: 'Heineken 330ml',
+              sell_price: '10.00',
+              cost_price: '6.00',
+              stock_quantity: 10,
+              active: true,
+            },
+          ],
+        };
+      }
+      if (/INSERT INTO sales/i.test(sql)) {
+        insertQueries.push({ sql, params });
+        return {
+          rows: [
+            {
+              id: insertQueries.length,
+              total_amount: params[0],
+              payment_method: params[1],
+              status: params[2],
+              customer_name: params[3],
+              amount_received: params[4],
+              change_amount: params[5],
+              created_at: '2026-12-08T21:00:00.000Z',
+              closed_at: params[2] === 'fechada' ? '2026-12-08T21:00:00.000Z' : null,
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    },
+    release: () => {},
+  });
+
+  try {
+    const directRes = createMockRes();
+    await SaleController.store(
+      {
+        body: {
+          status: 'fechada',
+          payment_method: 'Pix',
+          items: [{ product_id: 1, quantity: 1 }],
+        },
+      },
+      directRes
+    );
+    assert.equal(directRes.statusCode, 201);
+
+    const openTabRes = createMockRes();
+    await SaleController.store(
+      {
+        body: {
+          status: 'aberta',
+          customer_name: 'Mesa 01',
+          items: [{ product_id: 1, quantity: 1 }],
+        },
+      },
+      openTabRes
+    );
+    assert.equal(openTabRes.statusCode, 201);
+
+    assert.equal(insertQueries.length, 2);
+
+    for (const { sql } of insertQueries) {
+      const placeholders = sql.match(/\$\d+/g) || [];
+      assert.equal(
+        new Set(placeholders).size,
+        placeholders.length,
+        `SQL placeholder reused in INSERT INTO sales: ${sql}`
+      );
+    }
+
+    assert.match(insertQueries[0].sql, /CURRENT_TIMESTAMP/i);
+    assert.doesNotMatch(insertQueries[0].sql, /CASE\s+WHEN/i);
+    assert.match(insertQueries[1].sql, /,\s*NULL\s*\)/i);
+    assert.doesNotMatch(insertQueries[1].sql, /CURRENT_TIMESTAMP/i);
+  } finally {
+    db.getClient = origGetClient;
+  }
+});
